@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050711">
+  <meta name="description" content="VEXORA AI — Think. Search. Explore.">
+  <title>VEXORA AI</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="welcome" class="screen welcome-screen">
+    <div class="stars"></div>
+    <div class="welcome-content">
+      <div class="orbital-logo large"><span class="v-mark">V</span><i></i></div>
+      <div class="brand-word">VEXORA</div>
+      <div class="tagline">BEYOND THE EXPECTED</div>
+      <p class="welcome-copy">Your intelligent space to think, search and explore.</p>
+      <button id="getStarted" class="primary-btn">Get Started <span>›</span></button>
+      <button id="signInSkip" class="text-btn">Continue as guest</button>
+    </div>
+    <div class="planet-horizon"></div>
+  </div>
+
+  <div id="app" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand"><span class="mini-logo">V</span><span>VEXORA</span></div>
+      <button id="newChatSide" class="new-chat-btn">＋ <span>New chat</span></button>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav-btn active" data-view="home">⌂ <span>Home</span></button>
+      <button class="nav-btn" data-view="history">◷ <span>History</span></button>
+      <button class="nav-btn" data-view="explore">✧ <span>Explore</span></button>
+      <div class="side-spacer"></div>
+      <button class="nav-btn" data-view="privacy">◇ <span>Privacy</span></button>
+      <button class="nav-btn" data-view="settings">⚙ <span>Settings</span></button>
+      <div class="side-foot">BEYOND THE EXPECTED</div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn mobile-only" aria-label="Open menu">☰</button>
+        <div class="top-brand"><span class="mini-logo">V</span><b>VEXORA</b><span class="ai-label">AI</span></div>
+        <div class="top-actions"><span class="status-dot"></span><span class="status-text">Your AI space</span></div>
+      </header>
+
+      <section id="homeView" class="view home-view">
+        <div class="home-heading">
+          <div class="eyebrow">YOUR INTELLIGENT SPACE</div>
+          <h1>What would you like<br><span>to explore today?</span></h1>
+          <p>Ask a question, discover an idea, or create something new.</p>
+        </div>
+        <form id="homeSearch" class="search-box">
+          <span class="search-symbol">⌕</span>
+          <input id="homeInput" autocomplete="off" placeholder="Ask VEXORA anything..." maxlength="4000">
+          <button aria-label="Send message" type="submit">↑</button>
+        </form>
+        <div class="section-title">EXPLORE VEXORA</div>
+        <div class="feature-grid">
+          <button class="feature-card" data-prompt="Help me understand a topic step by step."><span class="feature-icon">✧</span><b>Chat with AI</b><small>Ideas, questions and explanations</small></button>
+          <button class="feature-card" data-prompt="Help me search the web. Tell me what information you can verify and cite sources when available."><span class="feature-icon">◎</span><b>Web research</b><small>Explore information and sources</small></button>
+          <button class="feature-card" data-prompt="Help me plan and create an image concept."><span class="feature-icon">▧</span><b>Creative studio</b><small>Develop creative ideas</small></button>
+          <button class="feature-card" data-prompt="Help me analyze a document. I will paste its text in the chat."><span class="feature-icon">▤</span><b>File analysis</b><small>Understand and organize content</small></button>
+          <button class="feature-card" data-prompt="Help me learn programming with a small practical project."><span class="feature-icon">⌘</span><b>Code assistant</b><small>Build and learn software</small></button>
+          <button class="feature-card" data-prompt="Explain current technology trends, and distinguish verified information from estimates."><span class="feature-icon">⌁</span><b>Discover trends</b><small>Explore public trend information</small></button>
+        </div>
+        <div class="home-note">VEXORA is an independent project in development.</div>
+      </section>
+
+      <section id="chatView" class="view chat-view hidden">
+        <div class="chat-title"><div class="eyebrow">VEXORA INTELLIGENCE</div><h2>Conversation</h2></div>
+        <div id="messages" class="messages">
+          <div class="assistant-welcome">
+            <div class="orbital-logo chat-orb"><span class="v-mark">V</span><i></i></div>
+            <h2>Hello. I'm VEXORA.</h2>
+            <p>I'm here to help you think, learn, search and create.</p>
+          </div>
+        </div>
+        <form id="chatForm" class="composer">
+          <textarea id="chatInput" rows="1" maxlength="4000" placeholder="Message VEXORA..."></textarea>
+          <div class="composer-bottom"><span>AI responses can make mistakes. Verify important information.</span><button id="sendBtn" type="submit" aria-label="Send">↑</button></div>
+        </form>
+      </section>
+
+      <section id="historyView" class="view simple-view hidden">
+        <div class="eyebrow">YOUR WORKSPACE</div><h1>History</h1><p class="muted">Your conversations saved on this device.</p>
+        <div id="historyList" class="history-list"></div>
+        <button id="clearHistory" class="outline-btn">Clear local history</button>
+      </section>
+
+      <section id="exploreView" class="view simple-view hidden">
+        <div class="eyebrow">DISCOVER</div><h1>Explore VEXORA</h1><p class="muted">A growing collection of tools and capabilities.</p>
+        <div class="feature-grid">
+          <div class="feature-card static"><span class="feature-icon">✧</span><b>AI conversations</b><small>Ask, learn and brainstorm.</small></div>
+          <div class="feature-card static"><span class="feature-icon">◎</span><b>Research</b><small>Research support; live web search is not connected in this starter.</small></div>
+          <div class="feature-card static"><span class="feature-icon">⌁</span><b>Trend intelligence</b><small>Future module using public, aggregated and licensed sources.</small></div>
+          <div class="feature-card static"><span class="feature-icon">◇</span><b>Privacy by design</b><small>No covert access to personal search histories.</small></div>
+        </div>
+      </section>
+
+      <section id="settingsView" class="view simple-view hidden">
+        <div class="eyebrow">PREFERENCES</div><h1>Settings</h1>
+        <div class="setting-row"><div><b>Appearance</b><small>VEXORA midnight theme</small></div><span class="pill">Dark</span></div>
+        <div class="setting-row"><div><b>Language</b><small>Interface language</small></div><span class="pill">English</span></div>
+        <div class="setting-row"><div><b>Local data</b><small>Conversation history is stored in this browser.</small></div><button id="deleteData" class="small-danger">Delete</button></div>
+        <p class="muted tiny">This starter does not include user accounts or cloud-synced history.</p>
+      </section>
+
+      <section id="privacyView" class="view simple-view hidden">
+        <div class="eyebrow">YOUR DATA MATTERS</div><h1>Privacy Policy</h1>
+        <p class="muted">Last updated: December 2026 · Prototype policy</p>
+        <article class="policy">
+          <h3>1. What this prototype stores</h3><p>Conversation history is stored locally in your browser using local storage. It is not synced to a VEXORA account because this prototype has no account system.</p>
+          <h3>2. AI requests</h3><p>When the AI connection is configured, messages you submit are sent through the VEXORA server endpoint to the selected AI provider to generate a response. The provider may process those messages under its own terms and privacy policy.</p>
+          <h3>3. No private search-history access</h3><p>VEXORA does not access private browser histories, private search accounts, messages, or personal activity from other services. Any future trend analysis must use public, aggregated, consent-based, or properly licensed data.</p>
+          <h3>4. Your controls</h3><p>You can clear local conversation history using Settings or History. Clearing browser storage may also remove it.</p>
+          <h3>5. Security and limitations</h3><p>This is an early prototype, not a finished commercial service. Do not submit passwords, payment details, sensitive personal information, or confidential files.</p>
+          <h3>6. Contact</h3><p>A real public launch must add a verified contact address, legal operator details, retention rules, provider list, and applicable legal disclosures.</p>
+        </article>
+      </section>
+    </main>
+    <div id="toast" class="toast" role="status"></div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
