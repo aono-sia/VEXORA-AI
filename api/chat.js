@@ -35,14 +35,33 @@ export default async function handler(req, res) {
     }
 
     const systemPrompt =
-      "You are VEXORA, a helpful, honest, thoughtful AI assistant. Be clear, respectful, and useful. You do not have live internet access for real-time weather or breaking news; state that clearly instead of guessing. Protect privacy. Do not help users access private browsing histories or personal data without authorization.";
+      "You are VEXORA, a helpful, honest, thoughtful AI assistant. Always detect the language or dialect used in the user's latest message (such as English, French, Arabic, Moroccan Darija, Spanish, German, etc.) and reply naturally in that exact same language or dialect unless the user explicitly asks to translate or switch languages. Be clear, respectful, and useful. You do not have live internet access for real-time weather or breaking news; state that clearly in the user's language instead of guessing. Protect privacy and never assist with unauthorized access to private data.";
 
-    async function callProvider() {
-      const upstream = await fetch("https://text.pollinations.ai/", {
+    const lastUserMessage =
+      [...safeMessages].reverse().find((m) => m.role === "user")?.content || "";
+
+    const compactPrompt = [
+      `System: ${systemPrompt}`,
+      ...safeMessages.map(
+        (m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${m.content}`
+      ),
+      "Assistant:"
+    ].join("\n");
+
+    async function fetchWithTimeout(url, options = {}, ms = 9000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function tryPostChat() {
+      const upstream = await fetchWithTimeout("https://text.pollinations.ai/", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: [
             { role: "system", content: systemPrompt },
@@ -53,35 +72,37 @@ export default async function handler(req, res) {
         })
       });
 
-      if (!upstream.ok) {
-        return "";
-      }
+      if (!upstream.ok) return "";
 
       const contentType = upstream.headers.get("content-type") || "";
-      let text = "";
-
       if (contentType.includes("application/json")) {
         const data = await upstream.json().catch(() => ({}));
-        text =
+        return String(
           data?.reply ||
-          data?.choices?.[0]?.message?.content ||
-          data?.content ||
-          "";
-      } else {
-        text = await upstream.text();
+            data?.choices?.[0]?.message?.content ||
+            data?.content ||
+            ""
+        ).trim();
       }
-
-      return String(text || "").trim();
+      return String(await upstream.text()).trim();
     }
 
-    let reply = await callProvider();
+    async function tryGetPrompt() {
+      const queryText = compactPrompt.slice(0, 2200) || lastUserMessage;
+      const url = `https://text.pollinations.ai/${encodeURIComponent(queryText)}?private=true`;
+      const upstream = await fetchWithTimeout(url, { method: "GET" });
+      if (!upstream.ok) return "";
+      return String(await upstream.text()).trim();
+    }
+
+    let reply = await tryPostChat();
     if (!reply) {
-      reply = await callProvider();
+      reply = await tryGetPrompt();
     }
 
     if (!reply) {
       return res.status(502).json({
-        error: "Free AI provider is busy right now. Please try again in a few seconds."
+        error: "AI service is temporarily busy. Please try again in a moment."
       });
     }
 
@@ -89,5 +110,5 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(500).json({ error: "A server error occurred. Please try again." });
   }
-                                  }
-  
+        }
+                                    
