@@ -12,10 +12,6 @@ export default async function handler(req, res) {
       typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
     const messages = Array.isArray(body.messages) ? body.messages : [];
 
-    if (!messages.length || messages.length > 30) {
-      return res.status(400).json({ error: "Please send between 1 and 30 messages." });
-    }
-
     const safeMessages = messages
       .filter(
         (m) =>
@@ -24,31 +20,20 @@ export default async function handler(req, res) {
           typeof m.content === "string" &&
           m.content.trim()
       )
-      .slice(-12)
+      .slice(-8)
       .map((m) => ({
         role: m.role,
-        content: m.content.trim().slice(0, 4000)
+        content: m.content.trim().slice(0, 2000)
       }));
 
     if (!safeMessages.length) {
-      return res.status(400).json({ error: "No valid messages were provided." });
+      return res.status(400).json({ error: "Please write a message first." });
     }
-
-    const systemPrompt =
-      "You are VEXORA, a helpful, honest, thoughtful AI assistant. Always detect the language or dialect used in the user's latest message (such as English, French, Arabic, Moroccan Darija, Spanish, German, etc.) and reply naturally in that exact same language or dialect unless the user explicitly asks to translate or switch languages. Be clear, respectful, and useful. You do not have live internet access for real-time weather or breaking news; state that clearly in the user's language instead of guessing. Protect privacy and never assist with unauthorized access to private data.";
 
     const lastUserMessage =
       [...safeMessages].reverse().find((m) => m.role === "user")?.content || "";
 
-    const compactPrompt = [
-      `System: ${systemPrompt}`,
-      ...safeMessages.map(
-        (m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${m.content}`
-      ),
-      "Assistant:"
-    ].join("\n");
-
-    async function fetchWithTimeout(url, options = {}, ms = 9000) {
+    async function fetchWithTimeout(url, options = {}, ms = 7000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
       try {
@@ -58,57 +43,123 @@ export default async function handler(req, res) {
       }
     }
 
-    async function tryPostChat() {
-      const upstream = await fetchWithTimeout("https://text.pollinations.ai/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...safeMessages
-          ],
-          model: "openai",
-          private: true
-        })
-      });
+    function needsWebSearch(text) {
+      const q = text.toLowerCase();
+      return (
+        /(search|google|lookup|find|news|weather|price|today|latest|2025|2026|ابحث|بحث|قوقل|جوجل|اخبار|أخبار|طقس|ثمن|سعر|اليوم|الجديد|معلومة)/.test(
+          q
+        ) || q.split(/\s+/).length <= 5
+      );
+    }
 
-      if (!upstream.ok) return "";
+    async function searchWebSnippet(query) {
+      try {
+        const cleanQ = query.replace(/[?!؟.]+$/g, "").trim().slice(0, 140);
+        if (!cleanQ) return "";
+        const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(
+          cleanQ
+        )}&format=json&no_html=1&skip_disambig=1`;
+        const r = await fetchWithTimeout(url, { method: "GET" }, 4500);
+        if (!r.ok) return "";
+        const data = await r.json().catch(() => ({}));
 
-      const contentType = upstream.headers.get("content-type") || "";
-      if (contentType.includes("application/json")) {
-        const data = await upstream.json().catch(() => ({}));
-        return String(
-          data?.reply ||
-            data?.choices?.[0]?.message?.content ||
-            data?.content ||
-            ""
-        ).trim();
+        const parts = [];
+        if (data.AbstractText) parts.push(data.AbstractText);
+        if (data.Answer) parts.push(String(data.Answer));
+        if (Array.isArray(data.RelatedTopics)) {
+          for (const item of data.RelatedTopics.slice(0, 3)) {
+            if (item && typeof item.Text === "string" && item.Text.trim()) {
+              parts.push(item.Text.trim());
+            }
+          }
+        }
+        return parts.join(" | ").slice(0, 1200);
+      } catch {
+        return "";
       }
-      return String(await upstream.text()).trim();
     }
 
-    async function tryGetPrompt() {
-      const queryText = compactPrompt.slice(0, 2200) || lastUserMessage;
-      const url = `https://text.pollinations.ai/${encodeURIComponent(queryText)}?private=true`;
-      const upstream = await fetchWithTimeout(url, { method: "GET" });
-      if (!upstream.ok) return "";
-      return String(await upstream.text()).trim();
+    const webContext = needsWebSearch(lastUserMessage)
+      ? await searchWebSnippet(lastUserMessage)
+      : "";
+
+    const systemPrompt = [
+      "You are VEXORA, a fast, smart, helpful AI assistant.",
+      "Always reply in the exact same language or dialect used in the user's latest message (Arabic, Moroccan Darija, French, English, Spanish, etc.).",
+      "Give clear, direct, well-structured answers quickly without unnecessary fluff.",
+      webContext
+        ? `Web search context (use only if relevant and accurate): ${webContext}`
+        : "If real-time live data is unavailable, say so clearly in the user's language instead of guessing."
+    ].join(" ");
+
+    let reply = "";
+
+    // 1. إذا كان متوفر GROQ_API_KEY في Vercel (أسرع وأكثر استقراراً في الطبقة المجانية)
+    const groqKey = process.env.GROQ_API_KEY;
+    if (groqKey) {
+      try {
+        const groqRes = await fetchWithTimeout(
+          "https://api.groq.com/openai/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${groqKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+              messages: [{ role: "system", content: systemPrompt }, ...safeMessages],
+              temperature: 0.5,
+              max_tokens: 900
+            })
+          },
+          8000
+        );
+
+        if (groqRes.ok) {
+          const gData = await groqRes.json().catch(() => ({}));
+          reply = String(gData?.choices?.[0]?.message?.content || "").trim();
+        }
+      } catch {
+        reply = "";
+      }
     }
 
-    let reply = await tryPostChat();
+    // 2. بديل مجاني مباشر (Pollinations) بلا مفتاح إذا لم يكن Groq متاحاً أو فشل
     if (!reply) {
-      reply = await tryGetPrompt();
+      const promptText = [
+        `System: ${systemPrompt}`,
+        ...safeMessages.map(
+          (m) => `${m.role === "assistant" ? "VEXORA" : "User"}: ${m.content}`
+        ),
+        "VEXORA:"
+      ].join("\n");
+
+      try {
+        const pRes = await fetchWithTimeout(
+          `https://text.pollinations.ai/${encodeURIComponent(
+            promptText.slice(0, 2200)
+          )}?private=true`,
+          { method: "GET" },
+          8000
+        );
+        if (pRes.ok) {
+          reply = String(await pRes.text()).trim();
+        }
+      } catch {
+        reply = "";
+      }
     }
 
     if (!reply) {
       return res.status(502).json({
-        error: "AI service is temporarily busy. Please try again in a moment."
+        error: "AI service is busy right now. Please try again in a moment."
       });
     }
 
     return res.status(200).json({ reply });
-  } catch (err) {
-    return res.status(500).json({ error: "A server error occurred. Please try again." });
+  } catch {
+    return res.status(500).json({ error: "Server error. Please try again." });
   }
-        }
-                                    
+}
+  
