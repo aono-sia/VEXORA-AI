@@ -1,0 +1,10 @@
+{
+  "name": "VEXORA AI",
+  "short_name": "VEXORA",
+  "description": "Think. Search. Explore.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050711",
+  "theme_color": "#050711",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
