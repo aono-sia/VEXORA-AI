@@ -24,63 +24,70 @@ export default async function handler(req, res) {
           typeof m.content === "string" &&
           m.content.trim()
       )
+      .slice(-12)
       .map((m) => ({
         role: m.role,
-        content: m.content.trim().slice(0, 12000)
+        content: m.content.trim().slice(0, 4000)
       }));
 
     if (!safeMessages.length) {
       return res.status(400).json({ error: "No valid messages were provided." });
     }
 
-    const upstream = await fetch("https://text.pollinations.ai/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are VEXORA, a helpful, honest, thoughtful AI assistant. Be clear, respectful, and useful. Do not claim capabilities you do not have. Protect privacy. Do not help users access private browsing histories or personal data without authorization."
-          },
-          ...safeMessages
-        ],
-        model: "openai",
-        private: true
-      })
-    });
+    const systemPrompt =
+      "You are VEXORA, a helpful, honest, thoughtful AI assistant. Be clear, respectful, and useful. You do not have live internet access for real-time weather or breaking news; state that clearly instead of guessing. Protect privacy. Do not help users access private browsing histories or personal data without authorization.";
 
-    if (!upstream.ok) {
-      return res.status(502).json({
-        error: "The AI provider could not complete the request."
+    async function callProvider() {
+      const upstream = await fetch("https://text.pollinations.ai/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...safeMessages
+          ],
+          model: "openai",
+          private: true
+        })
       });
+
+      if (!upstream.ok) {
+        return "";
+      }
+
+      const contentType = upstream.headers.get("content-type") || "";
+      let text = "";
+
+      if (contentType.includes("application/json")) {
+        const data = await upstream.json().catch(() => ({}));
+        text =
+          data?.reply ||
+          data?.choices?.[0]?.message?.content ||
+          data?.content ||
+          "";
+      } else {
+        text = await upstream.text();
+      }
+
+      return String(text || "").trim();
     }
 
-    const contentType = upstream.headers.get("content-type") || "";
-    let reply = "";
-
-    if (contentType.includes("application/json")) {
-      const data = await upstream.json().catch(() => ({}));
-      reply =
-        data?.reply ||
-        data?.choices?.[0]?.message?.content ||
-        data?.content ||
-        "";
-    } else {
-      reply = await upstream.text();
+    let reply = await callProvider();
+    if (!reply) {
+      reply = await callProvider();
     }
-
-    reply = String(reply || "").trim();
 
     if (!reply) {
-      return res.status(502).json({ error: "The AI provider returned an empty response." });
+      return res.status(502).json({
+        error: "Free AI provider is busy right now. Please try again in a few seconds."
+      });
     }
 
     return res.status(200).json({ reply });
   } catch (err) {
     return res.status(500).json({ error: "A server error occurred. Please try again." });
   }
-  }
-        
+                                  }
+  
