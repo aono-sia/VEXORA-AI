@@ -306,3 +306,76 @@ button{cursor:pointer}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+
+/* VEXORA SIGNATURE EMBLEM — NO CIRCLES, NO ORBIT RINGS */
+.orbital-logo{
+  border:0!important;
+  border-radius:0!important;
+  background:
+    linear-gradient(145deg,rgba(105,203,255,.18),transparent 34%),
+    linear-gradient(320deg,rgba(132,91,255,.22),transparent 48%);
+  box-shadow:none!important;
+  overflow:visible;
+  filter:drop-shadow(0 0 14px rgba(42,151,255,.32));
+}
+.orbital-logo:before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border:0;
+  border-radius:0;
+  transform:none;
+  background:linear-gradient(135deg,#d9f5ff 0%,#5bc7ff 20%,#236dff 48%,#8764ff 72%,#d8eaff 100%);
+  clip-path:polygon(50% 0%,64% 13%,88% 13%,87% 36%,100% 50%,86% 64%,87% 87%,64% 87%,50% 100%,36% 87%,13% 87%,14% 64%,0% 50%,14% 36%,13% 13%,36% 13%);
+  opacity:.96;
+  filter:drop-shadow(0 0 12px #278fff);
+}
+.orbital-logo:after{
+  content:"";
+  position:absolute;
+  inset:3px;
+  border:0;
+  border-radius:0;
+  transform:none;
+  background:
+    linear-gradient(145deg,rgba(12,34,78,.96),rgba(5,10,28,.98) 55%,rgba(30,18,73,.96));
+  clip-path:polygon(50% 2%,62% 15%,84% 15%,83% 37%,97% 50%,83% 63%,84% 85%,62% 85%,50% 98%,38% 85%,16% 85%,17% 63%,3% 50%,17% 37%,16% 15%,38% 15%);
+  box-shadow:none;
+}
+.orbital-logo i{display:none!important}
+.v-mark{
+  position:relative;
+  z-index:3;
+  font-family:Orbitron,sans-serif;
+  font-weight:900;
+  letter-spacing:-.12em;
+  padding-right:.12em;
+  color:#f5fbff;
+  text-shadow:0 0 7px #fff,0 0 19px #65caff,0 0 35px #246dff;
+  transform:translateY(-2px);
+}
+.orbital-logo.large{
+  width:158px;
+  height:158px;
+  margin:8px 0 9px;
+}
+.orbital-logo.large .v-mark{font-size:91px}
+.orbital-logo.chat-orb{
+  width:78px;
+  height:78px;
+  margin:0 auto 20px;
+}
+.orbital-logo.chat-orb .v-mark{font-size:47px}
+.mini-logo{
+  border-radius:8px;
+  clip-path:polygon(50% 0%,90% 22%,90% 78%,50% 100%,10% 78%,10% 22%);
+  background:linear-gradient(145deg,rgba(70,184,255,.18),rgba(91,70,255,.16));
+  border:1px solid #58aaff;
+  box-shadow:0 0 17px rgba(20,125,255,.35),inset 0 0 12px rgba(35,132,255,.15);
+}
+@media(max-width:620px){
+  .orbital-logo.large{width:145px;height:145px}
+  .orbital-logo.large .v-mark{font-size:83px}
+  }
+    
