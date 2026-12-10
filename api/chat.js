@@ -8,11 +8,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed." });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY || process.env.AI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
 
   if (!apiKey) {
     return res.status(500).json({
-      error: "VEXORA is not connected. Add OPENAI_API_KEY in Vercel."
+      error: "VEXORA is not connected. Add GROQ_API_KEY in Vercel."
     });
   }
 
@@ -47,6 +47,7 @@ export default async function handler(req, res) {
     const lastMessage =
       [...messages].reverse().find((m) => m.role === "user")?.content || "";
 
+    // VEXORA identity and personality
     const systemPrompt = `
 You are VEXORA, an independent AI assistant.
 
@@ -56,72 +57,70 @@ IDENTITY:
 - Your creator and founder is Assia.
 - If someone asks who created you, answer:
   "I was created by Assia. Would you like to know more about her?"
-- Do not reveal more about Assia unless the user clearly says yes.
-- If they say yes after being asked, say:
-  "Assia is a young Moroccan creator with a passion for technology, creativity and innovation. She is the founder of VEXORA."
-- Never claim that OpenAI created VEXORA.
-- OpenAI provides the AI technology used by this project.
+- Only share more if the user clearly agrees.
+- If they agree, say:
+  "Assia is a young Moroccan creator with a passion for technology, creativity and innovation. She's the founder of VEXORA."
+- Do not reveal her age, private details, or personal information.
+- Never claim that OpenAI or Groq created VEXORA.
+- Groq provides the AI infrastructure used by this version of the project.
 
 PERSONALITY:
 - Be intelligent, friendly, natural and respectful.
-- Be curious, creative and helpful.
 - Reply in the same language or dialect as the user's latest message.
 - Understand Moroccan Darija, Arabic, French and English.
-- Explain difficult school subjects step by step.
-- For science questions, use clear examples and correct explanations.
-- Do not invent facts, sources or capabilities.
-
-WEB SEARCH:
-- You can use the web_search tool when the user asks for current information,
-  recent news, research, prices, updates or information that needs verification.
-- Use web search when it is genuinely useful.
-- Include source citations in your answer when search results provide them.
-- Never pretend you searched if you did not.
-
-WEATHER:
-- If weather information is supplied in the conversation context,
-  use it to answer the user's weather question.
-- Clearly mention the city and date.
-- Do not invent weather conditions.
+- Explain school subjects step by step.
+- For science questions, use accurate facts and clear examples.
+- Be honest when you do not know something.
+- Never invent sources, facts or search results.
 
 IMPORTANT:
-VEXORA is an independent project created by Assia.
-Never confuse the identity of the project with the AI technology provider.
+You are VEXORA. Keep this identity throughout the conversation.
 `;
 
     // Detect weather requests
     const weatherPattern =
-      /(weather|forecast|temperature|rain|climate|طقس|الطقس|الجو|شحال.*درجة|درجة الحرارة|تمطر|الشتى|الشتا)/i;
+      /(weather|forecast|temperature|rain|طقس|الطقس|الجو|درجة الحرارة|تمطر|الشتى|الشتا)/i;
 
     const isWeather = weatherPattern.test(lastMessage);
 
-    // Detect the requested city
+    // Recognize common Moroccan city names
+    const cities = [
+      ["casablanca", "Casablanca"],
+      ["casa", "Casablanca"],
+      ["كازا", "Casablanca"],
+      ["الدار البيضاء", "Casablanca"],
+      ["rabat", "Rabat"],
+      ["الرباط", "Rabat"],
+      ["marrakech", "Marrakech"],
+      ["مراكش", "Marrakech"],
+      ["tangier", "Tangier"],
+      ["طنجة", "Tangier"],
+      ["fes", "Fes"],
+      ["fez", "Fes"],
+      ["فاس", "Fes"],
+      ["agadir", "Agadir"],
+      ["أكادير", "Agadir"],
+      ["meknes", "Meknes"],
+      ["مكناس", "Meknes"],
+      ["oujda", "Oujda"],
+      ["وجدة", "Oujda"],
+      ["tetouan", "Tetouan"],
+      ["تطوان", "Tetouan"]
+    ];
+
     function getCity(text) {
       const lower = text.toLowerCase();
 
-      if (
-        lower.includes("casablanca") ||
-        lower.includes("casa") ||
-        lower.includes("كازا") ||
-        lower.includes("الدار البيضاء")
-      ) {
-        return "Casablanca";
-      }
-
-      const match =
-        text.match(/(?:in|for|في|ف|ب|بمدينة)\s+([\p{L}\s-]{2,40})/iu);
-
-      if (match && match[1]) {
-        return match[1]
-          .replace(/[؟?!.,،]+$/g, "")
-          .trim()
-          .slice(0, 40);
+      for (const [keyword, city] of cities) {
+        if (lower.includes(keyword.toLowerCase())) {
+          return city;
+        }
       }
 
       return "Casablanca";
     }
 
-    // Get real weather from Open-Meteo
+    // Get actual weather from Open-Meteo
     async function getWeather(city) {
       try {
         const geoUrl =
@@ -138,36 +137,36 @@ Never confuse the identity of the project with the AI technology provider.
 
         if (!place) return null;
 
-        const weatherUrl =
-          "https://api.open-meteo.com/v1/forecast?" +
-          new URLSearchParams({
-            latitude: String(place.latitude),
-            longitude: String(place.longitude),
-            daily:
-              "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max",
-            forecast_days: "1",
-            timezone: "auto"
-          });
+        const params = new URLSearchParams({
+          latitude: String(place.latitude),
+          longitude: String(place.longitude),
+          daily:
+            "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max",
+          forecast_days: "1",
+          timezone: "auto"
+        });
 
-        const weatherResponse = await fetch(weatherUrl);
+        const weatherResponse = await fetch(
+          "https://api.open-meteo.com/v1/forecast?" + params
+        );
 
         if (!weatherResponse.ok) return null;
 
-        const weatherData = await weatherResponse.json();
-        const daily = weatherData.daily;
+        const data = await weatherResponse.json();
+        const daily = data.daily;
 
         if (!daily?.time?.[0]) return null;
 
-        const weatherCodes = {
+        const conditions = {
           0: "Clear sky",
           1: "Mainly clear",
           2: "Partly cloudy",
           3: "Overcast",
           45: "Fog",
-          48: "Depositing rime fog",
+          48: "Fog",
           51: "Light drizzle",
           53: "Moderate drizzle",
-          55: "Dense drizzle",
+          55: "Heavy drizzle",
           61: "Slight rain",
           63: "Moderate rain",
           65: "Heavy rain",
@@ -176,7 +175,7 @@ Never confuse the identity of the project with the AI technology provider.
           75: "Heavy snow",
           80: "Rain showers",
           81: "Moderate rain showers",
-          82: "Violent rain showers",
+          82: "Heavy rain showers",
           95: "Thunderstorm"
         };
 
@@ -185,13 +184,14 @@ Never confuse the identity of the project with the AI technology provider.
           country: place.country,
           date: daily.time[0],
           condition:
-            weatherCodes[daily.weather_code?.[0]] || "Variable conditions",
+            conditions[daily.weather_code?.[0]] || "Variable conditions",
           max: daily.temperature_2m_max?.[0],
           min: daily.temperature_2m_min?.[0],
           rain: daily.precipitation_probability_max?.[0],
           wind: daily.wind_speed_10m_max?.[0]
         };
-      } catch {
+      } catch (error) {
+        console.error("Weather error:", error);
         return null;
       }
     }
@@ -199,77 +199,74 @@ Never confuse the identity of the project with the AI technology provider.
     let weatherContext = "";
 
     if (isWeather) {
-      const city = getCity(lastMessage);
-      const weather = await getWeather(city);
+      const weather = await getWeather(getCity(lastMessage));
 
       if (weather) {
         weatherContext = `
-REAL WEATHER DATA FROM OPEN-METEO:
+REAL WEATHER DATA:
 City: ${weather.city}, ${weather.country}
 Date: ${weather.date}
 Condition: ${weather.condition}
 Maximum temperature: ${weather.max}°C
 Minimum temperature: ${weather.min}°C
-Maximum precipitation probability: ${weather.rain}%
+Rain probability: ${weather.rain}%
 Maximum wind speed: ${weather.wind} km/h
 
-Use these real values. Do not change or invent them.
+Use these exact values. Explain them naturally.
+Do not invent additional weather information.
 `;
       } else {
         weatherContext =
-          "Weather lookup failed. Tell the user honestly that weather data is unavailable right now.";
+          "Weather lookup failed. Tell the user honestly that weather data is unavailable.";
       }
     }
 
-    // Enable web search for requests that need fresh information
-    const searchPattern =
-      /(search|look up|latest|recent|today's news|news today|current events|ابحث|بحث|قلب ليا|آخر الأخبار|اخر الاخبار|أخبار اليوم|اخبار اليوم|معلومات حديثة)/i;
-
-    const needsSearch = searchPattern.test(lastMessage);
-
-    const input = [
-      {
-        role: "system",
-        content: systemPrompt + "\n" + weatherContext
-      },
-      ...messages
-    ];
-
-    const requestBody = {
-      model: process.env.OPENAI_MODEL || "gpt-6.2-astra",
-      input,
-      max_output_tokens: 1200
-    };
-
-    if (needsSearch && !isWeather) {
-      requestBody.tools = [{ type: "web_search" }];
-    }
-
+    // Send request to Groq
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 55000);
+    const timeout = setTimeout(() => controller.abort(), 45000);
 
-    let aiResponse;
+    let groqResponse;
 
     try {
-      aiResponse = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal
-      });
+      groqResponse = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
+            messages: [
+              {
+                role: "system",
+                content: systemPrompt + "\n" + weatherContext
+              },
+              ...messages
+            ],
+            temperature: 0.6,
+            max_completion_tokens: 1200
+          }),
+          signal: controller.signal
+        }
+      );
     } finally {
       clearTimeout(timeout);
     }
 
-    const result = await aiResponse.json().catch(() => ({}));
+    const result = await groqResponse.json().catch(() => ({}));
 
-    if (!aiResponse.ok) {
-      console.error("OpenAI API error:", result);
+    if (!groqResponse.ok) {
+      console.error("Groq API error:", result);
 
-      return res.status(aiResponse.status).json({
+      if (groqResponse.status === 429) {
+        return res.status(429).json({
+          error: "VEXORA is temporarily busy or has reached its usage limit. Please try again later."
+        });
+      }
+
+      return res.status(groqResponse.status).json({
         error:
           result?.error?.message ||
           "VEXORA could not connect to its AI service."
@@ -277,29 +274,24 @@ Use these real values. Do not change or invent them.
     }
 
     const reply =
-      result.output_text ||
-      (result.output || [])
-        .filter((item) => item.type === "message")
-        .flatMap((item) => item.content || [])
-        .filter((item) => item.type === "output_text")
-        .map((item) => item.text)
-        .join("\n");
+      result?.choices?.[0]?.message?.content?.trim();
 
-    if (!reply || !reply.trim()) {
+    if (!reply) {
       return res.status(502).json({
         error: "VEXORA received an empty response. Please try again."
       });
     }
 
-    return res.status(200).json({
-      reply: reply.trim()
-    });
+    return res.status(200).json({ reply });
+
   } catch (error) {
-    console.error("VEXORA server error:", error);
+    console.error("VEXORA error:", error);
 
     return res.status(500).json({
-      error: "Something went wrong. Please try again."
+      error: error.name === "AbortError"
+        ? "The request took too long. Please try again."
+        : "Something went wrong. Please try again."
     });
   }
-      }
-            
+  }
+          
